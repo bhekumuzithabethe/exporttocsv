@@ -1,7 +1,38 @@
 ﻿@page "/"
-@inject IJSRuntime JS
 
-<h1>Hello World</h1>
+<PageTitle>Home</PageTitle>
+@inject IJSRuntime JS
+<button class="btn btn-success ms-2" @onclick="DownloadCsv">Export CSV</button>
+<script>
+    window.downloadCSV = {
+        downloadFile: function (filename, base64) {
+            console.log("JS: downloadFile() called");
+            console.log("JS: filename =", filename);
+            console.log("JS: base64 length =", base64.length);
+
+            try {
+                console.log("JS: Creating download link...");
+                const link = document.createElement('a');
+                link.download = filename;
+                link.href = "data:text/csv;base64," + base64;
+
+                console.log("JS: Appending link to DOM...");
+                document.body.appendChild(link);
+
+                console.log("JS: Triggering click...");
+                link.click();
+
+                console.log("JS: Removing link from DOM...");
+                document.body.removeChild(link);
+
+                console.log("JS: Download complete.");
+            }
+            catch (err) {
+                console.error("JS ERROR:", err);
+            }
+        }
+    };
+</script>
 
 @code {
     public class Person
@@ -10,49 +41,47 @@
         public int Age { get; set; }
     }
 
-    private bool _ran = false;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private async Task DownloadCsv()
     {
-        if (firstRender && !_ran)
+        Console.WriteLine("Button clicked → Generating CSV...");
+
+        var people = new List<Person>()
         {
-            _ran = true;
+            new Person { Name = "Alice", Age = 30 },
+            new Person { Name = "Bob", Age = 25 },
+            new Person { Name = "Charlie", Age = 35 }
+        };
 
-            await LogAsync("Blazor: Page finished rendering.");
+        Console.WriteLine("CSV data created.");
 
-            var people = new List<Person>()
-            {
-                new Person { Name = "Alice", Age = 30 },
-                new Person { Name = "Bob", Age = 25 },
-                new Person { Name = "Charlie", Age = 35 }
-            };
+        string csv = GenerateCsv(people);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
+        var base64 = Convert.ToBase64String(bytes);
 
-            await LogAsync("Blazor: CSV data created.");
+        Console.WriteLine("Base64 encoded CSV.");
 
-            string csv = GenerateCsv(people);
-            var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
-            var base64 = Convert.ToBase64String(bytes);
+        Console.WriteLine("Calling JavaScript → downloadCSV.downloadFile()...");
+        await JS.InvokeVoidAsync("downloadCSV.downloadFile", "people.csv", base64);
 
-            await LogAsync("Blazor: Calling JS to download file...");
-            await JS.InvokeVoidAsync("downloadCSV.downloadFile", "people.csv", base64);
-
-            await LogAsync("Blazor: Download triggered.");
-        }
-    }
-
-    private async Task LogAsync(string message)
-    {
-        await JS.InvokeVoidAsync("console.log", message);
+        Console.WriteLine("Back from JavaScript call.");
     }
 
     private string GenerateCsv<T>(List<T> list)
     {
-        return string.Join("\n", new[]
+        Console.WriteLine("Generating CSV string...");
+
+        var properties = typeof(T).GetProperties();
+        var lines = new List<string>();
+
+        lines.Add(string.Join(",", properties.Select(p => p.Name)));
+
+        foreach (var item in list)
         {
-            string.Join(",", typeof(T).GetProperties().Select(p => p.Name)),
-            string.Join("\n", list.Select(item =>
-                string.Join(",", typeof(T).GetProperties().Select(p => p.GetValue(item)?.ToString()))
-            ))
-        });
+            var values = properties.Select(p => p.GetValue(item)?.ToString());
+            lines.Add(string.Join(",", values));
+        }
+
+        Console.WriteLine("CSV generation complete.");
+        return string.Join("\n", lines);
     }
 }
