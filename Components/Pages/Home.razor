@@ -1,0 +1,58 @@
+﻿@page "/"
+@inject IJSRuntime JS
+
+<h1>Hello World</h1>
+
+@code {
+    public class Person
+    {
+        public string Name { get; set; } = "";
+        public int Age { get; set; }
+    }
+
+    private bool _ran = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_ran)
+        {
+            _ran = true;
+
+            await LogAsync("Blazor: Page finished rendering.");
+
+            var people = new List<Person>()
+            {
+                new Person { Name = "Alice", Age = 30 },
+                new Person { Name = "Bob", Age = 25 },
+                new Person { Name = "Charlie", Age = 35 }
+            };
+
+            await LogAsync("Blazor: CSV data created.");
+
+            string csv = GenerateCsv(people);
+            var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
+            var base64 = Convert.ToBase64String(bytes);
+
+            await LogAsync("Blazor: Calling JS to download file...");
+            await JS.InvokeVoidAsync("downloadCSV.downloadFile", "people.csv", base64);
+
+            await LogAsync("Blazor: Download triggered.");
+        }
+    }
+
+    private async Task LogAsync(string message)
+    {
+        await JS.InvokeVoidAsync("console.log", message);
+    }
+
+    private string GenerateCsv<T>(List<T> list)
+    {
+        return string.Join("\n", new[]
+        {
+            string.Join(",", typeof(T).GetProperties().Select(p => p.Name)),
+            string.Join("\n", list.Select(item =>
+                string.Join(",", typeof(T).GetProperties().Select(p => p.GetValue(item)?.ToString()))
+            ))
+        });
+    }
+}
