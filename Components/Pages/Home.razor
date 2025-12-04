@@ -1,4 +1,5 @@
 ﻿@page "/"
+@using ClosedXML.Excel;
 
 <PageTitle>Home</PageTitle>
 @inject IJSRuntime JS
@@ -84,4 +85,38 @@
         Console.WriteLine("CSV generation complete.");
         return string.Join("\n", lines);
     }
+        async Task DownloadExcel()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add("People");
+        var people = new List<Person>
+        {
+            new Person { Name = "Alice Johnson", Age = 30 },
+            new Person { Name = "Bob Smith", Age = 45 },
+            new Person { Name = "Carla Reyes", Age = 28 }
+        };
+
+
+        ws.Cell(1, 1).Value = "Name";
+        ws.Cell(1, 2).Value = "Age";
+
+        int row = 2;
+        foreach (var p in people)
+        {
+            ws.Cell(row, 1).Value = p.Name;
+            ws.Cell(row, 2).Value = p.Age;
+            row++;
+        }
+
+        using var stream = new MemoryStream();
+        wb.SaveAs(stream);
+
+        await JS.InvokeVoidAsync(
+            "downloadFile",
+            "people.xlsx",
+            stream.ToArray()
+        );
+    }
+
+
 }
